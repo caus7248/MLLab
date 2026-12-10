@@ -21,6 +21,10 @@ The experiment writes `metrics.json` and `predictions.png` under
 `outputs/heat_inverse/`. It needs no GPU or downloaded dataset. Begin with
 [Lesson 1](lesson_01.md) before reading through the complete experiment.
 
+## Browser dashboard
+
+From the repository root, run `python -m projects.heat_inverse.dashboard` after installing the requirements above. Open http://127.0.0.1:8765 and press **go** to run the default experiment. Adjust the optimizer, sensors, noise, trajectory counts or seed to repeat. The dashboard shows metrics and predictions for the current run. Use the CLI to save results to disk.
+
 ## Mathematical contract
 
 On the dimensionless interval 0 <= x <= 1, solve
