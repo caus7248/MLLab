@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heat diffusivity · MLLab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f3ed;color:#18332d;font:16px/1.5 Inter,system-ui,sans-serif}main{max-width:980px;margin:auto;padding:5vh 5vw}header{border-bottom:2px solid;padding-bottom:1rem}small{font-weight:700;letter-spacing:.1em}h1{font:clamp(36px,6vw,65px)/1.05 Georgia,serif;margin:.5em 0}form,article{margin-top:24px;background:white;padding:clamp(18px,4vw,40px);border:1px solid #c9d1c8;border-radius:15px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}input,select{display:block;width:100%;padding:10px;margin-top:5px;border:1px solid #869990;border-radius:6px;font:inherit}button{margin-top:24px;background:linear-gradient(#bffa83,#85d954);color:#16321c;border:1px solid #63a741;border-radius:12px;box-shadow:inset 0 2px 1px #e6ffc8,0 3px 0 #477c32;font:bold 28px/1 system-ui;padding:14px 55px;cursor:pointer}button:disabled{opacity:.55}img{width:100%}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid #d5ded5;padding:8px}.scroll{overflow:auto}pre{overflow:auto}#status{margin-left:1em}
+</style>
+<main><header><small>MLLab / Inverse problems</small><h1>Infer heat diffusivity</h1><p>Train a neural network to estimate α from three temperature snapshots. Compare its estimates with a least-squares physics fit.</p></header>
+<form id="settings"><div class="grid">
+<label>Optimizer<select name="optimizer"><option value="lbfgs">L-BFGS</option><option value="adam">Adam</option><option value="sgd">SGD</option></select></label>
+<label>Interior sensors<input required type="number" name="sensors" min="1" max="128" value="16"></label>
+<label>Training trajectories<input required type="number" name="train_size" min="20" max="10000" value="1000"></label>
+<label>Test trajectories per scenario<input required type="number" name="test_size" min="1" max="2000" value="200"></label>
+<label>Noise standard deviation<input required type="number" name="noise" min="0" max="1" step="any" value="0.01"></label>
+<label>Random seed<input required type="number" name="seed" min="0" max="4294967295" value="42"></label></div>
+<button id="go">go</button><span id="status" role="status">Ready</span></form>
+<article id="result" hidden><h2>Test RMSE</h2><p id="summary"></p><div class="scroll"><table><thead><tr><th>Scenario</th><th>Neural network</th><th>Least squares</th><th>Training mean</th></tr></thead><tbody></tbody></table></div><img alt="Estimated versus true diffusivity for each test scenario"><details><summary>Run metrics and training warnings</summary><pre></pre></details></article></main>
+<script>
+const form = document.querySelector('form');
+const result = document.querySelector('#result');
+const statusText = document.querySelector('#status');
+form.onsubmit = async event => {
+  event.preventDefault();
+  const config = Object.fromEntries(new FormData(form));
+  for (const key of Object.keys(config)) if (key !== 'optimizer') config[key] = Number(config[key]);
+  document.querySelector('#go').disabled = true;
+  result.hidden = true;
+  statusText.textContent = 'Training and evaluating…';
+  try {
+    const response = await fetch('/run', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)});
+    if (!response.ok) throw new Error(await response.text());
+    const {metrics,plot} = await response.json();
+    const body = result.querySelector('tbody');
+    body.replaceChildren();
+    for (const [name,scores] of Object.entries(metrics.scenarios)) {
+      const row = body.insertRow();
+      row.insertCell().textContent = name;
+      for (const model of ['mlp','least_squares','training_mean']) row.insertCell().textContent = scores[model].rmse.toPrecision(4);
+    }
+    document.querySelector('#summary').textContent = metrics.optimizer.toUpperCase() + ' · Seed ' + metrics.seed + ' · Validation RMSE ' + metrics.validation_rmse.toPrecision(4);
+    result.querySelector('img').src = 'data:image/png;base64,' + plot;
+    result.querySelector('pre').textContent = JSON.stringify(metrics,null,2);
+    result.hidden = false;
+    statusText.textContent = 'Run complete';
+  } catch (error) { statusText.textContent = error.message; }
+  finally { document.querySelector('#go').disabled = false; }
+};
+</script></html>
