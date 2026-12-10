@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: mllab-heat-dashboard
+    runtime: python
+    plan: free
+    autoDeployTrigger: off
+    buildCommand: python -m pip install -r projects/heat_inverse/requirements.txt
+    startCommand: python -m projects.heat_inverse.dashboard
+    envVars:
+      - key: DASHBOARD_HOST
+        value: 0.0.0.0
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
