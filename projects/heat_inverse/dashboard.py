@@ -3,6 +3,7 @@ import base64
 import io
 import json
 import math
+import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -61,6 +62,8 @@ class Dashboard(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    with HTTPServer(("127.0.0.1", 8765), Dashboard) as server:
-        print("Heat diffusivity dashboard at http://127.0.0.1:8765", flush=True)
+    port = int(os.environ.get("PORT", "8765"))
+    host = os.environ.get("DASHBOARD_HOST", "127.0.0.1")
+    with HTTPServer((host, port), Dashboard) as server:
+        print(f"Heat diffusivity dashboard at http://{host}:{port}", flush=True)
         server.serve_forever()
