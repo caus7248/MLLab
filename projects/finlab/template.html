@@ -1,0 +1,36 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>FinLab · Margin forecast</title>
+<style>
+body{margin:auto;max-width:880px;padding:5%;font:16px/1.5 system-ui;background:#f5f5ef;color:#132f39}h1{font: bold clamp(30px,5vw,48px)/1.1 Georgia;margin:16px 0}b,small{color:#09675e}section,header{display:flex;gap:15px;align-items:end;flex-wrap:wrap;margin:24px 0}select,button{display:block;font:inherit;padding:10px;border:1px solid #ccc;border-radius:6px;background:white}button{background:#00685d;color:white;padding:10px 32px;font-weight:bold}article{background:white;flex:1;padding:16px;border-radius:10px;min-width:115px}strong{display:block;font-size:26px}table{width:100%;font-variant-numeric:tabular-nums;text-align:right;font-size:14px;white-space:nowrap}td,th{padding:8px;border-bottom:1px solid #ddd}a{color:#09675e}div{overflow:auto}summary{cursor:pointer;font-weight:bold}svg{width:100%}
+</style>
+<b>FINLAB　 /　 EXPERIMENT 01</b>
+<h1>Can we beat last year’s margin?</h1>
+Predict operating income as a percentage of revenue one fiscal year ahead. Each forecast uses only outcomes filed before its forecast date.
+<header><label>Score companies<select id=firm><option value="">All companies</option></select></label><label>First target year<select id=year><option>2018</option><option>2020</option><option>2022</option><option>2024</option></select></label><label>Model<select id=model><option>Linear regression</option><option>Historical mean</option></select></label><button id=go>Go →</button></header>
+<main aria-live=polite></main>
+<details><summary>How to read this experiment</summary>Lower mean absolute error wins. A move from 20% to 23% is three percentage points. The company filter changes scoring only. Training pools all six firms. The mean model averages past target margins. Regression fits an intercept and slope to current margin. This handpicked sample of surviving companies cannot establish market-wide predictability. No prices enter the experiment.</details>
+<p><small>SEC Company Facts · Annual 10-K · Fiscal periods ending 2010–2025 · USD</small></p>
+<script>
+const data=DATA_HERE;
+const get=id=>document.getElementById(id), firms=[...new Set(data.map(r=>r.ticker))], pairs=[];
+for(const f of firms){
+ get('firm').add(new Option(f,f));
+ const rows=data.filter(r=>r.ticker===f);
+ for(let i=1;i<rows.length;i++){
+ const a=rows[i-1],b=rows[i],days=(Date.parse(b.end)-Date.parse(a.end))/86400000;
+ if(days>=350&&days<=380)pairs.push({f,a,b,x:100*a.operating_income/a.revenue,y:100*b.operating_income/b.revenue})}}
+const avg=v=>v.reduce((a,b)=>a+b,0)/v.length,fmt=x=>x.toFixed(2);
+function run(){
+ const s=pairs.filter(p=>(!get('firm').value||p.f===get('firm').value)&&+p.b.end.slice(0,4)>=+get('year').value);
+ for(const p of s){
+ const t=pairs.filter(q=>q.b.filed<p.a.filed),x=avg(t.map(q=>q.x)),y=avg(t.map(q=>q.y));
+ p.n=t.length;
+ p.pred=y+(get('model').selectedIndex?0:(p.x-x)*avg(t.map(q=>(q.x-x)*(q.y-y)))/avg(t.map(q=>(q.x-x)**2)))}
+ const err=(v,k)=>avg(v.map(p=>Math.abs(p.y-p[k]))),base=err(s,'x'),fit=err(s,'pred');
+ let html='<section>'+[['Forecasts',s.length],['Carry forward',fmt(base)+' pp'],['Model error',fmt(fit)+' pp']].map(([k,v])=>'<article>'+k+'<strong>'+v+'</strong></article>').join('')+'</section><b>Mean absolute error by target year</b><p>Gray shows carry forward. Teal shows the model. Each bar uses the same scale.</p>';
+ const years=[...new Set(s.map(p=>p.b.end.slice(0,4)))].sort(),bars=years.map(y=>{let v=s.filter(p=>p.b.end.startsWith(y));return [err(v,'x'),err(v,'pred')]});
+ const scale=225/Math.max(...bars.flat());
+ html+='<svg viewBox="0 0 360 '+years.length*35+'">'+bars.map((v,i)=>'<g transform="translate(0 '+i*35+')"><text y="18" font-size="12">'+years[i]+'</text>'+v.map((a,j)=>'<rect x="45" y="'+j*13+'" width="'+a*scale+'" height="10" fill="'+(j?'#00766a':'#a7b3bb')+'"/><text font-size="11" x="'+(50+a*scale)+'" y="'+(9+j*13)+'">'+fmt(a)+'</text>').join('')+'</g>').join('')+'</svg>';
+ const link=r=>'<a href="https://www.sec.gov/Archives/edgar/data/'+Number(r.cik)+'/'+r.accession.replaceAll('-','')+'/'+r.accession+'-index.html">'+r.filed+'</a>';
+ document.querySelector('main').innerHTML=html+'<details><summary>Audit forecasts and source filings</summary><div><table><tr><th>Firm<th>Forecast date<th>Train N<th>Prior %<th>Fit %<th>Actual %<th>Outcome filed'+s.map(p=>'<tr><td>'+p.f+'<td>'+link(p.a)+'<td>'+p.n+'<td>'+fmt(p.x)+'<td>'+fmt(p.pred)+'<td>'+fmt(p.y)+'<td>'+link(p.b)).join('')+'</table></div></details><br>'}
+get('go').onclick=run;run()
+</script>
