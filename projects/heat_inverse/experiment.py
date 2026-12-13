@@ -56,7 +56,7 @@ def scores(truth, prediction):
             "mean_relative_error": float(np.mean(np.abs(error) / truth))}
 
 
-def run(seed=42, sensors=16, train_size=1000, test_size=200, noise=0.01):
+def run(seed=42, sensors=16, train_size=1000, test_size=200, noise=0.01, optimizer="lbfgs"):
     if sensors < 1 or train_size < 20 or test_size < 1 or noise < 0:
         raise ValueError("Require sensors >= 1, train_size >= 20, test_size >= 1, noise >= 0")
     # Separate RNG streams keep test data independent of training size and selection.
@@ -71,7 +71,7 @@ def run(seed=42, sensors=16, train_size=1000, test_size=200, noise=0.01):
         # All scalers are fitted on training data only. Predict returns physical alpha.
         model = TransformedTargetRegressor(
             regressor=make_pipeline(StandardScaler(), MLPRegressor(
-                hidden_layer_sizes=(32, 32), activation="tanh", solver="lbfgs",
+                hidden_layer_sizes=(32, 32), activation="tanh", solver=optimizer,
                 alpha=penalty, max_iter=1000, random_state=seed)),
             transformer=StandardScaler())
         with warnings.catch_warnings(record=True) as caught:
@@ -81,7 +81,7 @@ def run(seed=42, sensors=16, train_size=1000, test_size=200, noise=0.01):
                            [str(w.message) for w in caught]))
     val_rmse, penalty, model, _ = min(candidates, key=lambda item: item[0])
     train_seconds = perf_counter() - start
-    metrics = {"seed": seed, "sensors": sensors, "times": times.tolist(),
+    metrics = {"optimizer": optimizer, "seed": seed, "sensors": sensors, "times": times.tolist(),
                "train_size": train_size, "validation_size": 200, "test_size": test_size,
                "training_noise_std": noise, "selected_penalty": penalty,
                "validation_rmse": val_rmse, "training_selection_seconds": train_seconds,
@@ -123,9 +123,10 @@ def main():
     parser.add_argument("--train-size", type=int, default=1000)
     parser.add_argument("--test-size", type=int, default=200)
     parser.add_argument("--noise", type=float, default=0.01)
+    parser.add_argument("--optimizer", choices=("lbfgs", "adam", "sgd"), default="lbfgs")
     parser.add_argument("--output", type=Path, default=Path("outputs/heat_inverse"))
     args = parser.parse_args()
-    metrics, fig = run(args.seed, args.sensors, args.train_size, args.test_size, args.noise)
+    metrics, fig = run(args.seed, args.sensors, args.train_size, args.test_size, args.noise, args.optimizer)
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     fig.savefig(args.output / "predictions.png", dpi=160)
@@ -135,3 +136,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
