@@ -23,7 +23,7 @@ The experiment writes `metrics.json` and `predictions.png` under
 
 ## Browser dashboard
 
-From the repository root, run `python -m projects.heat_inverse.dashboard` after installing the requirements above. Open http://127.0.0.1:8765 and press **go** to run the default experiment. Adjust the optimizer, sensors, noise, trajectory counts or seed to repeat. The dashboard shows metrics and predictions for the current run. Use the CLI to save results to disk.
+From the repository root, run `python -m projects.heat_inverse.dashboard` after installing the requirements above. Open http://127.0.0.1:8765 and press **go** with Infer heat diffusivity selected. The project selector also offers Iris, diabetes regression and blob clustering. Adjust the optimizer, sensors, noise, trajectory counts or seed to repeat. The dashboard shows metrics and predictions for the current run. Use the CLI to save results to disk.
 
 ## Mathematical contract
 
