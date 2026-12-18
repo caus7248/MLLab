@@ -9,6 +9,15 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 #status:empty{display:none}
 h2{margin-top:0;font-size:1.3rem}
 @media(max-width:520px){button{width:100%}main{padding-top:24px}}
+#runs select{min-width:0;text-overflow:ellipsis;background:white;color:inherit}
+#runs label{min-width:0}
+#runs button{font:600 15px system-ui;background:white;box-shadow:none;border:1px solid #869990;
+  padding:9px 14px;margin:10px 0 0;border-radius:7px}
+#runs button:hover{background:#eff8e7}
+#runs td{font-variant-numeric:tabular-nums;white-space:nowrap}
+#runs tr.changed{background:#eef9de}
+#runs th[scope=row]{font-weight:500}
+#runs p{font-size:15px}
 </style>
 <main>
   <header>
@@ -31,7 +40,23 @@ h2{margin-top:0;font-size:1.3rem}
     <img hidden alt="">
     <details><summary>Run metrics and diagnostics</summary><pre></pre></details>
   </article>
+  <article id="runs" hidden>
+    <h2>Run history</h2>
+    <p id="retention"></p>
+    <fieldset id="runChoices">
+      <div class="grid">
+        <label>Run A<select id="runA"></select></label>
+        <label>Run B<select id="runB"></select></label>
+      </div>
+      <p id="comparisonNote" role="status"></p>
+      <div class="scroll"><table id="comparison" aria-label="Run comparison"></table></div>
+      <button id="restore" type="button">Load A settings</button>
+      <button id="export" type="button">Export all runs · JSON</button>
+      <button id="clear" type="button">Clear history</button>
+    </fieldset>
+  </article>
 </main>
+<script src="/history.js"></script>
 <script>
 const $ = selector => document.querySelector(selector);
 const picker = $('#project');
@@ -42,7 +67,7 @@ let projects;
 
 function clearResult() {
   result.hidden = true;
-  $('table').replaceChildren();
+  $('#result table').replaceChildren();
   $('img').removeAttribute('src');
   $('details').open = false;
   $('pre').textContent = $('#summary').textContent = '';
@@ -50,6 +75,7 @@ function clearResult() {
 
 function selectProject() {
   clearResult();
+  runs.show(picker.value);
   const {title, description, fields, unavailable} = projects[picker.value];
   $('#go').disabled = Boolean(unavailable);
   statusText.textContent = unavailable || '';
@@ -74,17 +100,26 @@ function selectProject() {
   }
 }
 
+const runs = createHistory($, config => {
+  selectProject();
+  for (const [key, value] of Object.entries(config)) {
+    if (key !== 'project') form.elements.namedItem(key).value = value;
+  }
+  statusText.textContent = 'Settings loaded. Press go to run again.';
+  form.scrollIntoView();
+});
+
 function display({summary, metrics, table, plot, alt}) {
   $('#summary').textContent = summary;
-  $('table').hidden = !table;
+  $('#result table').hidden = !table;
   if (table) {
-    const head = $('table').createTHead().insertRow();
+    const head = $('#result table').createTHead().insertRow();
     for (const title of table.headers) {
       const th = document.createElement('th');
       th.textContent = title;
       head.append(th);
     }
-    const body = $('table').createTBody();
+    const body = $('#result table').createTBody();
     for (const values of table.rows) {
       const row = body.insertRow();
       for (const value of values) row.insertCell().textContent = value;
@@ -100,6 +135,7 @@ function display({summary, metrics, table, plot, alt}) {
 }
 
 function busy(value) {
+  $("#runChoices").disabled = value;
   picker.disabled = $('fieldset').disabled = value;
 }
 
@@ -139,7 +175,9 @@ form.onsubmit = async event => {
       method:'POST', headers:{'Content-Type':'application/json', Accept:'application/x-ndjson'}, body:JSON.stringify(config)
     });
     if (!response.ok) throw new Error(await response.text());
-    display(await readRun(response, config.epochs));
+    const output = await readRun(response, config.epochs);
+    display(output);
+    runs.add(config, output);
     statusText.textContent = 'Run complete';
   } catch (error) {
     statusText.textContent = error.message;
