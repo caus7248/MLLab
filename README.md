@@ -30,6 +30,29 @@ flat JSON object such as `{"project":"iris"}`. Heat accepts all six original
 fields with or without `"project":"heat"`. Each runner returns a summary and
 metrics, optionally a table and base64 PNG with alt text.
 
+### Compare two runs
+
+Run Heat once, change only the optimizer and press **go** again. In **Run
+history**, A starts with the newest run. B lists earlier or later runs with
+the same project and data settings. The table reports B minus A. Negative
+RMSE differences favor B. Accuracy differences are percentage points.
+**Load A settings** copies the inputs into the form without training.
+
+Heat matches seed, sensor count, noise and training/test sizes. MNIST matches
+seed and training size with a fixed validation set. The other projects use
+their fixed seed of 42. Matching uses settings, not a hash of the observations.
+Version differences are highlighted. Server time includes data loading,
+training and result preparation, so a first download can distort timing.
+
+The tab keeps the newest 50 successful runs across projects in session
+storage. Reloading preserves them. If storage is unavailable, history lasts
+until reload. **Export all runs** downloads JSON with settings, split keys,
+timestamps, metrics, diagnostics, server time and versions. Plots, weights
+and images are excluded. **Clear history** clears all projects in this tab.
+
+For an optional browser smoke test, install Playwright and its Chromium
+browser, then run `python -m unittest discover -s tests -p browser_history.py`.
+
 ### Deploy the dashboard
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/caus7248/MLLab/tree/main)

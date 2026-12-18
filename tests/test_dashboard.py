@@ -35,6 +35,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_catalog_and_heat_compatibility(self):
         self.assertIn(b'id="project"', self.request("/"))
+        self.assertIn(b"createHistory", self.request("/history.js"))
         catalog = self.request("/projects")
         self.assertEqual(set(catalog), {"heat", "mnist", "iris", "diabetes", "blobs"})
         fields = catalog["heat"]["fields"]
@@ -52,6 +53,7 @@ class DashboardTests(unittest.TestCase):
                 result = self.request("/run", {"project": project})
                 self.assertEqual(set(result["metrics"]), {metric})
                 self.assertTrue(result["summary"])
+                self.assertGreaterEqual(result["runtime"]["seconds"], 0)
                 self.assertNotIn("plot", result)
                 self.assertNotIn("table", result)
 
@@ -66,8 +68,10 @@ class DashboardTests(unittest.TestCase):
 
         with patch.dict(PROJECTS["mnist"], run=fake):
             response = self.request("/run", config, accept="application/x-ndjson")
-            self.assertEqual([json.loads(line) for line in response.splitlines()],
-                             [{"progress": {"epoch": 1}}, {"result": {"summary": "done"}}])
+            progress, final = map(json.loads, response.splitlines())
+            self.assertEqual(progress, {"progress": {"epoch": 1}})
+            self.assertEqual(final["result"]["summary"], "done")
+            self.assertIn("python", final["result"]["runtime"]["versions"])
         for change in (dict(epochs=True), dict(learning_rate=0), dict(optimizer="lbfgs"),
                        dict(model="other"), dict(batch_size=1), dict(train_size=10001)):
             self.request("/run", config | change, 400)

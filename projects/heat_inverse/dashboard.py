@@ -1,10 +1,27 @@
 """Run locally with python -m projects.heat_inverse.dashboard."""
 import json
 import os
+import platform
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from time import perf_counter
+
+import numpy
+import scipy
+import sklearn
 
 from ..dashboard_registry import catalog, parse_request
+
+
+def run_timed(runner, **config):
+    start = perf_counter()
+    result = runner(**config)
+    result["runtime"] = {
+        "seconds": perf_counter() - start,
+        "versions": {"python": platform.python_version(), "numpy": numpy.__version__,
+                     "scipy": scipy.__version__, "sklearn": sklearn.__version__},
+    }
+    return result
 
 
 class Dashboard(BaseHTTPRequestHandler):
@@ -16,6 +33,9 @@ class Dashboard(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == "/history.js":
+            script = Path(__file__).with_name("history.js").read_bytes()
+            return self.reply(200, "text/javascript; charset=utf-8", script)
         if self.path == "/projects":
             return self.reply(200, "application/json", json.dumps(catalog()).encode())
         if self.path != "/":
@@ -38,7 +58,7 @@ class Dashboard(BaseHTTPRequestHandler):
         if project.get("progress") and self.headers.get("Accept") == "application/x-ndjson":
             return self.stream_run(runner, config)
         try:
-            payload = runner(**config)
+            payload = run_timed(runner, **config)
             self.reply(200, "application/json", json.dumps(payload, allow_nan=False).encode())
         except Exception as exc:
             self.reply(500, "text/plain", f"Experiment failed: {exc}".encode())
@@ -55,7 +75,7 @@ class Dashboard(BaseHTTPRequestHandler):
             self.wfile.flush()
 
         try:
-            result = runner(**config, progress=lambda row: emit(progress=row))
+            result = run_timed(runner, **config, progress=lambda row: emit(progress=row))
             emit(result=result)
         except (BrokenPipeError, ConnectionResetError):
             return
