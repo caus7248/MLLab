@@ -2,18 +2,32 @@
 import base64
 import io
 import math
+from importlib.util import find_spec
 
 from . import blob_clustering, diabetes_regression, iris_classifier
 from .heat_inverse import experiment
 
 
-def heat(**config):
-    metrics, figure = experiment.run(**config)
+def encode_plot(figure):
     try:
         plot = io.BytesIO()
         figure.savefig(plot, format="png", dpi=115)
     finally:
         experiment.plt.close(figure)
+    return base64.b64encode(plot.getvalue()).decode("ascii")
+
+
+def mnist(**config):
+    if find_spec("torch") is None:
+        raise RuntimeError("Install the optional PyTorch dependency to run MNIST.")
+    from .mnist.dashboard import classify
+    result, figure = classify(**config)
+    result["plot"] = encode_plot(figure)
+    return result
+
+
+def heat(**config):
+    metrics, figure = experiment.run(**config)
     rows = [
         [name, *(format(scores[key]["rmse"], ".4g")
                  for key in ("mlp", "least_squares", "training_mean"))]
@@ -27,7 +41,7 @@ def heat(**config):
             "headers": ["Scenario", "Network RMSE", "Least squares RMSE", "Mean RMSE"],
             "rows": rows,
         },
-        "plot": base64.b64encode(plot.getvalue()).decode("ascii"),
+        "plot": encode_plot(figure),
         "alt": "Estimated versus true diffusivity for each test scenario",
     }
 
@@ -58,6 +72,26 @@ PROJECTS = {
             "seed": number("Seed", 42, 0, 2**32 - 1),
         },
         "run": heat,
+    },
+    "mnist": {
+        "title": "Classify MNIST digits",
+        "description": "Compare a linear classifier with a hidden layer of 64 ReLU units. "
+                       "The first run downloads 11 MB. Errors show true → predicted.",
+        "fields": {
+            "model": dict(label="Model", default="mlp",
+                          choices={"linear": "Linear", "mlp": "MLP · 64 ReLU"}),
+            "optimizer": dict(label="Optimizer", default="adam",
+                              choices={"adam": "Adam", "sgd": "SGD · momentum 0.9"}),
+            "learning_rate": number("Learning rate", 0.001, 0.000001, 0.1, "any"),
+            "epochs": number("Epochs", 1, 1, 10),
+            "batch_size": number("Batch size", 64, 32, 256),
+            "train_size": number("Training images", 5000, 100, 10000),
+            "seed": number("Seed", 42, 0, 2**32 - 1),
+        },
+        "progress": True,
+        "unavailable": "" if find_spec("torch") else
+                       "MNIST requires PyTorch on the server. See projects/mnist/README.md.",
+        "run": mnist,
     },
     "iris": {
         "title": "Classify iris flowers",
@@ -108,4 +142,4 @@ def parse_request(payload):
             if (type(value) not in types or not field["min"] <= value <= field["max"]
                     or not math.isfinite(value)):
                 raise ValueError(f"Invalid {field['label'].lower()}.")
-    return PROJECTS[project]["run"], params
+    return PROJECTS[project], params
