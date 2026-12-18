@@ -21,6 +21,9 @@ defaults. Iris, diabetes and clustering use the same fixed settings as their
 CLI examples. Switching projects resets the form and clears the previous result.
 The server runs one experiment at a time.
 
+[MNIST digit classification](projects/mnist/README.md) adds a linear baseline,
+a neural network and per-epoch progress with an optional CPU PyTorch install.
+
 [The registry](projects/dashboard_registry.py) supplies labels, input limits
 and runners. GET /projects returns the public definitions. POST /run takes a
 flat JSON object such as `{"project":"iris"}`. Heat accepts all six original

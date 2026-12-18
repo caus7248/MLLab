@@ -31,14 +31,36 @@ class Dashboard(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 2048:
                 return self.send_error(413)
-            runner, config = parse_request(json.loads(self.rfile.read(size)))
+            project, config = parse_request(json.loads(self.rfile.read(size)))
         except ValueError as exc:
             return self.reply(400, "text/plain", str(exc).encode())
+        runner = project["run"]
+        if project.get("progress") and self.headers.get("Accept") == "application/x-ndjson":
+            return self.stream_run(runner, config)
         try:
             payload = runner(**config)
             self.reply(200, "application/json", json.dumps(payload, allow_nan=False).encode())
         except Exception as exc:
             self.reply(500, "text/plain", f"Experiment failed: {exc}".encode())
+
+    def stream_run(self, runner, config):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+
+        def emit(**event):
+            self.wfile.write((json.dumps(event, allow_nan=False) + "\n").encode())
+            self.wfile.flush()
+
+        try:
+            result = runner(**config, progress=lambda row: emit(progress=row))
+            emit(result=result)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as exc:
+            emit(error=f"Experiment failed: {exc}")
 
 
 if __name__ == "__main__":
