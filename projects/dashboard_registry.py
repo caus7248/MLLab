@@ -17,6 +17,13 @@ def encode_plot(figure):
     return base64.b64encode(plot.getvalue()).decode("ascii")
 
 
+def recurrent_fd(**config):
+    from .recurrent_fd import run
+    result, figure = run(**config)
+    result["plot"] = encode_plot(figure)
+    return result
+
+
 def mnist(**config):
     if find_spec("torch") is None:
         raise RuntimeError("Install the optional PyTorch dependency to run MNIST.")
@@ -72,6 +79,21 @@ PROJECTS = {
             "seed": number("Seed", 42, 0, 2**32 - 1),
         },
         "run": heat,
+    },
+    "recurrent_fd": {
+        "title": "Recurrent finite differences · heat equation",
+        "description": "Compare a fixed attention stencil with a gain fitted on modes 1–4. "
+                       "Probe a higher mode on a periodic grid. Try r = 0.49, 0.50 and 0.51 "
+                       "at Nyquist. A spectral radius above one predicts growth.",
+        "fields": {
+            "grid": dict(label="Grid points", default="64",
+                         choices={str(n): str(n) for n in (32, 64, 128, 256)}),
+            "ratio": number("Diffusion ratio r = κ Δt / Δx²", 0.5, 0, 0.75, "any"),
+            "steps": number("Recurrent steps", 50, 1, 200),
+            "mode": dict(label="Test mode", default="nyquist",
+                         choices={"5": "5", "8": "8", "nyquist": "Nyquist (N/2)"}),
+        },
+        "run": recurrent_fd,
     },
     "mnist": {
         "title": "Classify MNIST digits",
