@@ -19,6 +19,15 @@ class DashboardTests(unittest.TestCase):
         cls.addClassCleanup(cls.server.server_close)
         cls.addClassCleanup(cls.server.shutdown)
 
+    def test_recurrent_fd(self):
+        fields = self.request("/projects")["recurrent_fd"]["fields"]
+        payload = {key: field["default"] for key, field in fields.items()}
+        payload["project"] = "recurrent_fd"
+        result = self.request("/run", payload)
+        self.assertEqual(result["metrics"]["fixed"]["radius"], 1)
+        self.assertTrue(base64.b64decode(result["plot"]).startswith(b"\x89PNG"))
+        self.request("/run", dict(payload, steps=201), expected=400)
+
     def request(self, path, payload=None, expected=200, mime="application/json", accept="application/json"):
         client = HTTPConnection(*self.server.server_address, timeout=30)
         try:
@@ -36,7 +45,7 @@ class DashboardTests(unittest.TestCase):
     def test_catalog_and_heat_compatibility(self):
         self.assertIn(b'id="project"', self.request("/"))
         catalog = self.request("/projects")
-        self.assertEqual(set(catalog), {"heat", "mnist", "iris", "diabetes", "blobs"})
+        self.assertEqual(set(catalog), {"heat", "mnist", "iris", "diabetes", "blobs", "recurrent_fd"})
         fields = catalog["heat"]["fields"]
         config = {key: field["default"] for key, field in fields.items()}
         config.update(train_size=60, test_size=5)
