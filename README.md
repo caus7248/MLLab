@@ -64,3 +64,28 @@ Each command prints a reproducible evaluation metric. For the full test suite, a
 ```bash
 python -m unittest discover -s tests
 ```
+
+### Recurrent finite differences
+
+Choose **Recurrent finite differences · heat equation** in the dashboard.
+No PyTorch install is needed. This experiment uses a single tied local attention
+head with a residual connection, inspired by [LoopedWSP](https://arxiv.org/abs/2612.41432).
+It implements the head directly in NumPy, without a full transformer stack.
+
+On a unit periodic domain, let r = κ Δt / Δx². Equal masked attention on the
+two neighbors gives their mean A(u). Repeating u ← u + 2r(A(u) − u) gives
+the explicit heat stencil. A separate FD implementation checks the identity.
+The fitted head replaces r with a single least-squares coefficient estimated
+from exact one-step PDE solutions for cosine modes 1–4 on the chosen grid.
+The fit is recomputed for each grid and r. Test modes are held out.
+
+The plotted one-step gain is 1 − 4r sin²(θ/2), compared with exp(−rθ²).
+The vertical line marks the selected frequency. The table compares final
+fields against the exact PDE at the requested r. Stability concerns all
+frequencies, even if the chosen mode decays.
+
+Try Nyquist for 50 steps at r = 0.49, 0.50 and 0.51. At 0.50 the fixed
+solution alternates sign without damping, despite the rapid physical decay.
+At 0.51 compare 64 and 256 grid points. The fitted coefficient approaches
+the requested r as the training modes move toward zero dimensionless
+frequency. The apparent stability benefit on the coarse grid disappears.
